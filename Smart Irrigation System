@@ -1,0 +1,35 @@
+import RPi.GPIO as GPIO
+import time
+import spidev  # For ADC (MCP3008)
+# Pin configuration
+relay_pin = 17  # GPIO pin for relay
+channel = 0     # ADC channel where soil sensor is connected
+# Setup GPIO
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(relay_pin, GPIO.OUT)
+GPIO.output(relay_pin, GPIO.LOW)
+# Initialize SPI for ADC (MCP3008)
+spi = spidev.SpiDev()
+spi.open(0, 0)
+spi.max_speed_hz = 1350000
+def read_adc(channel):
+    adc = spi.xfer2([1, (8 + channel) << 4, 0])
+    data = ((adc[1] & 3) << 8) + adc[2]
+    return data
+# Threshold for soil moisture (0-1023 scale)
+threshold = 500
+try:
+    while True:
+        moisture = read_adc(channel)
+        print("Soil Moisture Level:", moisture)
+        if moisture > threshold:
+            print("Soil is dry → Pump ON")
+            GPIO.output(relay_pin, GPIO.HIGH)  # Turn ON pump
+        else:
+            print("Soil is wet → Pump OFF")
+            GPIO.output(relay_pin, GPIO.LOW)   # Turn OFF pump
+        time.sleep(2)
+except KeyboardInterrupt:
+    print("Exiting program...")
+    spi.close()
+    GPIO.cleanup()
